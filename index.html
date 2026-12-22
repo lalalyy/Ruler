@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ruler</title>
+<meta name="description" content="A full-screen phone ruler in centimetres, millimetres and inches.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ruler">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:#8e8e93;--key:#333;--red:#f09a37;--on:#fff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#000}
+@media(display-mode:standalone){html,body{height:100vh}}
+body{position:fixed;top:0;left:0;right:0;color:var(--ink);font:400 17px/1.4 -apple-system,"SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:500 17px/1.1 -apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;min-height:52px;padding:6px 16px;border:0;border-radius:26px;background:var(--key);box-shadow:inset 0 0 0 1px #ffffff1f;color:#fff;touch-action:manipulation}
+button:active{filter:brightness(1.35)}
+button.main{background:var(--red);color:#000;font-weight:600}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:absolute;inset:0;touch-action:none}
+#scale{position:absolute;inset:0;width:100%;height:100%}
+#scale text{fill:var(--ink);font-weight:400}
+#mid{position:absolute;left:74px;right:74px;top:50%;translate:0 -50%;text-align:center;transition:rotate .7s cubic-bezier(.3,.1,.2,1)}
+#mid p{margin:12px 0 0;font-size:14px;color:var(--dim)}#mid p:empty{display:none}
+#mid button{background:none;box-shadow:none}
+#unit{white-space:nowrap;display:block;width:100%;padding:0;font-size:clamp(48px,17vw,70px);line-height:1.1;font-weight:200;border-radius:20px}
+#mid #back{min-height:44px;padding:4px 16px;color:var(--red);font-size:16px;font-weight:400}
+#pill{display:inline-flex;margin-top:6px}
+#pill button{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 11px;border-radius:12px;font-size:14px;font-weight:400;white-space:nowrap;color:#a1a1a6;position:relative}
+#pill button:not([hidden])~button::before{content:"";position:absolute;left:0;top:15px;bottom:15px;width:1px;background:#48484a}
+#pill button:active{color:#fff}
+#pill svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#pill:has(#autoturn:not([hidden])) svg{display:none}
+#pill button.need{color:var(--red)}
+#safe{position:absolute;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.sheet{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
+#card{height:calc(250px + max(env(safe-area-inset-top,0px),20px));flex:none;position:relative;border-bottom:1px solid #333;touch-action:none;overflow:hidden}
+#ring{position:absolute;left:50%;bottom:125px;translate:-50% 50%;border-radius:50%;background:#1c1c1e;outline:1.5px solid var(--red);display:grid;place-items:center;color:var(--dim);font-size:34px;font-weight:200}
+#ring::before,#ring::after{content:"";position:absolute;border:0 solid #ffffff73}
+#ring::before{inset:-26px 0;border-width:0 1px}#ring::after{inset:0 -26px;border-width:1px 0}
+#coins{display:flex;gap:8px}#coins button{flex:1;min-height:44px;padding:4px}
+#coins button[aria-pressed=true]{background:#fff;color:#000}
+.in{padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px}
+.in p{margin:0;color:#d1d1d6}.in strong{color:#fff}.in h1{margin:0;font-size:34px;line-height:1.1;font-weight:700}.in h2{margin:8px 0 0;font-size:20px;font-weight:600}
+.in button{flex:none}
+.row{display:flex;gap:12px;align-items:center}.row button{width:52px;padding:0;font-size:28px;font-weight:400}
+input[type=range]{flex:1;height:44px;accent-color:var(--red)}
+</style></head><body>
+<div id="stage"><svg id="scale" role="img" aria-label="Ruler along all four edges"></svg></div>
+<div id="mid"><button id="unit">cm</button><button id="back" data-t="back">Back to cm</button>
+<div id="pill">
+<button id="turn"><svg viewBox="0 0 24 24"><path d="M5 10a7.2 7.2 0 0 1 13.2-2.2M19 14a7.2 7.2 0 0 1-13.2 2.2M18.8 3.6v4.4h-4.4M5.2 20.4V16h4.4"/></svg><span data-t="flip">Flip</span></button>
+<button id="autoturn" hidden><svg viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M4.5 8.5a8 8 0 0 0 0 7M19.500 8.500a8 8 0 0 1 0 7"/></svg><span data-t="auto">Auto</span></button>
+<button id="calopen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2.800v5M12 16.200v5M2.800 12h5M16.200 12h5"/></svg><span data-t="check">Accuracy</span></button>
+</div><p id="say" role="status"></p></div>
+<i id="safe"></i>
+
+<section class="sheet" id="cal" hidden>
+<div id="card"><div id="ring"></div></div>
+<div class="in">
+<p><strong data-t="coin1">Place a coin on the circle</strong> <span data-t="coin2">and move the slider until the orange rim shows evenly all around it.</span></p>
+<div id="coins"><button data-d="25.75" data-n="2 €">2 €</button><button data-d="23.25" data-n="1 €">1 €</button><button data-d="24.25" data-n="50 ct">50 ct</button></div>
+<div class="row"><button id="minus" aria-label="-">-</button><input type="range" id="ppm" min="3" max="8" step="0.005" aria-label="Scale"><button id="plus" aria-label="+">+</button></div>
+<button class="main" id="calok" data-t="done">Done</button><button id="auto" data-t="reset">Use automatic scale</button>
+</div></section>
+
+<script>
+{
+// The page follows the phone's language; English when there is no translation
+const words={
+ en:{cm:'cm',mm:'mm',in:'inch',flip:'Flip',auto:'Auto',check:'Accuracy',back:'Back to cm',done:'Done',reset:'Use automatic scale',coin1:'Place a coin on the circle',coin2:'and move the slider until the orange rim shows evenly all around it.',nosensor:'The sensor did not answer. Tap again or use Flip.',title:'Ruler'},
+ de:{cm:'cm',mm:'mm',in:'Zoll',flip:'Umdrehen',auto:'Auto',check:'Genauigkeit',back:'Zurück zu cm',done:'Fertig',reset:'Automatischer Maßstab',coin1:'Lege eine Münze auf den Kreis',coin2:'und schiebe den Regler, bis der orange Rand rundum gleichmäßig zu sehen ist.',nosensor:'Der Sensor hat nicht geantwortet. Tippe noch einmal oder nutze "Umdrehen".',title:'Lineal'},
+ ru:{cm:'см',mm:'мм',in:'дюйм',flip:'Перевернуть',auto:'Авто',check:'Точность',back:'Вернуть см',done:'Готово',reset:'Автоматический масштаб',coin1:'Положите монету на круг',coin2:'и двигайте ползунок, пока оранжевый ободок не станет виден ровно со всех сторон.',nosensor:'Датчик не ответил. Нажмите ещё раз или пользуйтесь кнопкой "Перевернуть".',title:'Линейка'},
+ uk:{cm:'см',mm:'мм',in:'дюйм',flip:'Перевернути',auto:'Авто',check:'Точність',back:'Повернути см',done:'Готово',reset:'Автоматичний масштаб',coin1:'Покладіть монету на коло',coin2:'і рухайте повзунок, доки помаранчевий обідок не буде видно рівно з усіх боків.',nosensor:'Датчик не відповів. Натисніть ще раз або скористайтеся кнопкою "Перевернути".',title:'Лінійка'},
+ pl:{cm:'cm',mm:'mm',in:'cal',flip:'Obróć',auto:'Auto',check:'Dokładność',back:'Wróć do cm',done:'Gotowe',reset:'Skala automatyczna',coin1:'Połóż monetę na okręgu',coin2:'i przesuwaj suwak, aż pomarańczowa obwódka będzie równo widoczna z każdej strony.',nosensor:'Czujnik nie odpowiedział. Dotknij ponownie lub użyj "Obróć".',title:'Linijka'},
+ fr:{cm:'cm',mm:'mm',in:'pouce',flip:'Retourner',auto:'Auto',check:'Précision',back:'Revenir aux cm',done:'Terminé',reset:'Échelle automatique',coin1:'Posez une pièce sur le cercle',coin2:'et déplacez le curseur jusqu’à voir le bord orange de façon égale tout autour.',nosensor:'Le capteur n’a pas répondu. Touchez à nouveau ou utilisez « Retourner ».',title:'Règle'},
+ es:{cm:'cm',mm:'mm',in:'pulgada',flip:'Girar',auto:'Auto',check:'Precisión',back:'Volver a cm',done:'Listo',reset:'Escala automática',coin1:'Coloca una moneda sobre el círculo',coin2:'y mueve el control hasta que el borde naranja se vea igual por todos lados.',nosensor:'El sensor no respondió. Toca de nuevo o usa "Girar".',title:'Regla'},
+ it:{cm:'cm',mm:'mm',in:'pollice',flip:'Capovolgi',auto:'Auto',check:'Precisione',back:'Torna ai cm',done:'Fine',reset:'Scala automatica',coin1:'Metti una moneta sul cerchio',coin2:'e sposta il cursore finché il bordo arancione è visibile in modo uniforme tutto intorno.',nosensor:'Il sensore non ha risposto. Tocca di nuovo o usa "Capovolgi".',title:'Righello'}};
+const lang=(navigator.languages?.length?navigator.languages:[navigator.language||'en']).map(l=>l.slice(0,2).toLowerCase()).find(l=>words[l])||'en',T=words[lang];
+document.documentElement.lang=lang;document.title=T.title;document.querySelector('meta[name=apple-mobile-web-app-title]').content=T.title;
+for(const e of document.querySelectorAll('[data-t]'))e.textContent=T[e.dataset.t];
+const $=i=>document.getElementById(i),KEY='ruler-ppm',HEAD=50;
+const load=()=>{try{return +localStorage.getItem(KEY)||0}catch(e){return 0}};
+const save=v=>{try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY)}catch(e){}};
+// CSS pixels per millimetre for known iPhone screens
+const known={'375x667@2':6.417,'414x896@2':6.417,'414x896@3':6.01,'414x736@3':6.05,'390x844@3':6.037,'393x852@3':6.037,'402x874@3':6.037,'420x912@3':6.037,'428x926@3':6.037,'430x932@3':6.037,'440x956@3':6.037};
+const sw=Math.min(screen.width,screen.height),sh=Math.max(screen.width,screen.height);
+const auto=/iPhone/.test(navigator.userAgent)?known[sw+'x'+sh+'@'+Math.round(devicePixelRatio)]:0;
+const base=auto||(sw<600?6.037:3.78);
+let own=load(),ppm=own||base;
+// step: mm between ticks; big: ticks per numbered mark; len: tick length by index
+const metric=m=>m%10===0?38:m%5?18:27;
+const units=[
+ {id:'cm',step:1,big:10,len:metric,num:m=>m/10},
+ {id:'mm',step:1,big:10,len:metric,num:m=>m},
+ {id:'in',step:25.4/16,big:16,len:m=>m%16===0?38:m%8===0?30:m%4===0?24:m%2===0?18:12,num:m=>m/16}];
+let U=units[0];
+try{U=units.find(u=>u.id===localStorage.getItem('ruler-unit'))||U}catch(e){}
+// turn = clockwise turn of the figures on the screen: 0, 90, 180, 270
+let turn=0,shown=0,flipX=0,flipY=0,raf=0;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const revX=a=>+(a===90||a===180),revY=a=>+(a>=180);
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function paint(px,py,angle){ // px, py: 0..1, how far the figures of a side have run to its other end
+ const w=$('stage').clientWidth,h=$('stage').clientHeight,R=28*ppm/Math.PI; // each corner curve is exactly 14 mm long
+ let mm='',cm='',zero='',arc='',t='';
+ // full screen: the clock and the app's round buttons lie over the page, so ticks there are short and carry no figures
+ const cs=getComputedStyle($('safe')),pad=k=>parseFloat(cs['padding'+k])||0,tall=h>w;
+ const under=tall&&(pad('Top')>=20||(sw<600&&h>=sh-2)),head=under?HEAD:0;
+ const slim={T:under,B:false,L:!tall&&pad('Left')>=20,R:!tall&&pad('Right')>=20};
+ for(const [cx,cy,a0] of [[R,R,180],[w-R,R,270],[w-R,h-R,0],[R,h-R,90]])for(let i=0;i<=14;i++){
+  const g=(a0+i*90/14)*Math.PI/180,x=Math.cos(g),y=Math.sin(g);
+  arc+=`M${cx+R*x} ${cy+R*y}L${cx+(R-18)*x} ${cy+(R-18)*y}`;
+ }
+ const side=(L,W,flip,prog)=>{
+  const S=L-2*R,px=U.step*ppm,N=Math.floor(S/px+1e-6);
+  for(let m=0;m<=N;m++){
+   // small figures start first, the others run after them
+   const k=ease(Math.max(0,Math.min(1,prog*1.45-.45*m/N))),d=m*px,q=R+d+(S-2*d)*k;
+   const c=m%U.big===0,full=U.len(m);
+   for(const far of [0,1]){
+    const u=far?W:0,l=far?W-54:54;
+    const lean=slim[flip?far?'B':'T':far?'R':'L'],hid=lean||(!flip&&q<head);
+    const n=hid?Math.round(full*(lean?.45:.36)):full,v=far?W-n:n;
+    const line=flip?`M${q} ${u}L${q} ${v}`:`M${u} ${q}L${v} ${q}`;
+    if(m===0)zero+=line;else if(c)cm+=line;else mm+=line;
+    if(c&&!hid&&(m===0||S-d>24)){const x=flip?q:l,y=flip?l:q;t+=`<text transform="translate(${x} ${y}) rotate(${angle})" y="7" font-size="${U.num(m)>99?16:20}" text-anchor="middle">${U.num(m)}</text>`}
+   }
+  }
+ };
+ side(h,w,false,py);side(w,h,true,px);
+ $('scale').innerHTML=`<g fill="none" stroke="#fff"><rect x=".5" y=".5" width="${w-1}" height="${h-1}" rx="${R}" stroke-opacity=".4"/><path d="${arc}" stroke-opacity=".45"/><path d="${mm}"/><path d="${cm}" stroke-width="3"/><path d="${zero}" stroke="#f09a37" stroke-width="3"/></g>`+t;
+}
+function all(){
+ cancelAnimationFrame(raf);raf=0;flipX=revX(turn);flipY=revY(turn);paint(flipX,flipY,shown);
+ const need=!own&&!auto;$('calopen').className=need?'need':'';
+}
+function run(x0,y0,a0){
+ cancelAnimationFrame(raf);
+ const x1=revX(turn),y1=revY(turn),a1=shown,t0=performance.now();
+ if(still)return all();
+ // running back mirrors the wave, so the figures nearest the new zero lead again
+ const step=now=>{const t=Math.min(1,(now-t0)/850);
+  flipX=x0+(x1-x0)*t;flipY=y0+(y1-y0)*t;paint(flipX,flipY,a0+(a1-a0)*ease(t));
+  t<1?raf=requestAnimationFrame(step):all()};
+ raf=requestAnimationFrame(step);
+}
+function turnTo(a){
+ a=(a%360+360)%360;if(a===turn)return;
+ const a0=shown;let d=a-turn;if(d>180)d-=360;if(d<=-180)d+=360;
+ shown+=d;turn=a;$('mid').style.rotate=shown+'deg';run(flipX,flipY,a0);
+}
+// gravity tells which edge of the phone is up
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)?1:-1;
+let live=false,want=null,since=0;
+addEventListener('devicemotion',e=>{
+ const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;
+ if(!live){live=true;$('autoturn').hidden=true;$('turn').hidden=true;$('say').textContent=''}
+ const x=ios*g.x,y=-ios*g.y;if(Math.hypot(x,y)<5)return; // lying flat: keep the figures where they are
+ const raw=Math.atan2(-x,y)*180/Math.PI-(screen.orientation?.angle??window.orientation??0);
+ const near=Math.round(raw/90)*90;if(Math.abs(raw-near)>30)return;
+ const a=(near%360+360)%360;
+ if(a!==want){want=a;since=Date.now()}else if(Date.now()-since>180)turnTo(a);
+});
+function setUnit(u,quiet){
+ U=u;$('unit').textContent=T[u.id];
+ $('back').style.visibility=u===units[0]?'hidden':'visible';
+ if(quiet)return;
+ try{localStorage.setItem('ruler-unit',u.id)}catch(e){}
+ if(!raf)all();
+ if(!still)$('scale').animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+}
+setUnit(U,true);
+$('unit').onclick=()=>setUnit(units[(units.indexOf(U)+1)%units.length]);
+$('back').onclick=()=>setUnit(units[0]);
+$('turn').onclick=()=>turnTo(turn+180);
+const ask=()=>window.DeviceMotionEvent?.requestPermission?.();
+if(window.DeviceMotionEvent?.requestPermission)$('autoturn').hidden=false;
+$('autoturn').onclick=async()=>{
+ try{await ask()}catch(e){}
+ setTimeout(()=>{if(!live)$('say').textContent=T.nosensor},1500);
+};
+// official euro coin diameters in millimetres
+let coin=$('coins').children[0];
+const slot=()=>{const d=coin.dataset.d*ppm+'px';$('ring').style.width=$('ring').style.height=d;$('ring').textContent=coin.dataset.n;$('ppm').value=ppm;
+ for(const c of $('coins').children)c.setAttribute('aria-pressed',c===coin)};
+$('coins').onclick=e=>{const c=e.target.closest('button');if(c){coin=c;slot()}};
+const setP=v=>{ppm=own=Math.max(3,Math.min(8,v));save(own);slot()};
+$('calopen').onclick=()=>{$('cal').hidden=false;slot()};
+$('ppm').oninput=()=>setP(+$('ppm').value);
+$('minus').onclick=()=>setP(ppm-.01);$('plus').onclick=()=>setP(ppm+.01);
+$('auto').onclick=()=>{own=0;ppm=base;save(0);slot()};
+$('calok').onclick=()=>{if(!own&&!auto)setP(ppm);$('cal').hidden=true;all()};
+addEventListener('gesturestart',e=>e.preventDefault());
+let wide=innerWidth>innerHeight;
+const ro=new ResizeObserver(()=>{const n=innerWidth>innerHeight;if(n!==wide){wide=n;run(1-revX(turn),1-revY(turn),shown)}else if(!raf)all()});ro.observe($('stage'));
+all();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>
