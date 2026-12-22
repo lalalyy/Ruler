@@ -2,13 +2,9 @@
 
 A simple on-screen ruler, for when there isn't a real one around.
 
-![A pencil measured with Ruler](preview.png)
-
-**[Open it here](https://lalalyy.github.io/ruler/)**
+**[Open it here](https://lalalyy.github.io/Ruler/)**
 
 Line up one end of the object with the orange mark and read the number. Tap the unit in the middle to switch between cm, mm and inches. If the numbers are upside down, tap Flip.
-
-![Every edge measures, three units, coin setup and flip](screens.png)
 
 ## Is it accurate?
 
